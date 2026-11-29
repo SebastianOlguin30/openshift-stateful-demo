@@ -1,0 +1,1056 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Red Hat OpenShift · Stateful Persistence Demo</title>
+  <style>
+    :root {
+      --rh-bg: #151515;
+      --rh-surface: #1E1E1E;
+      --rh-surface-elevated: #242424;
+      --rh-surface-header: #121212;
+      --rh-border: #2E2E2E;
+      --rh-border-strong: #3C3F42;
+      --rh-red: #EE0000;
+      --rh-red-hover: #CC0000;
+      --rh-red-active: #A30000;
+      --rh-red-soft: rgba(238, 0, 0, 0.14);
+      --rh-green: #3E8635;
+      --rh-green-bright: #5BA352;
+      --rh-green-soft: rgba(91, 163, 82, 0.14);
+      --rh-blue-soft: rgba(43, 154, 243, 0.14);
+      --rh-blue-text: #73BCF7;
+      --rh-text: #F0F0F0;
+      --rh-text-secondary: #B8BBBE;
+      --rh-text-muted: #8A8D90;
+      --font-sans: "Red Hat Display", "Red Hat Text", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --font-mono: "Red Hat Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      --radius: 6px;
+      --shadow: 0 4px 18px rgba(0, 0, 0, 0.35);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      min-height: 100%;
+      background-color: var(--rh-bg);
+      color: var(--rh-text);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    /* Top Brand Bar */
+    .topbar {
+      background-color: var(--rh-surface-header);
+      border-top: 3px solid var(--rh-red);
+      border-bottom: 1px solid var(--rh-border);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+
+    .topbar-inner {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--rh-red-soft);
+      border: 1px solid rgba(238, 0, 0, 0.35);
+      border-radius: 6px;
+      flex-shrink: 0;
+    }
+
+    .brand-titles {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .brand-eyebrow {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--rh-text-muted);
+    }
+
+    .brand-name {
+      font-size: 17px;
+      font-weight: 600;
+      color: var(--rh-text);
+      letter-spacing: -0.01em;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .badge-version {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: #FFFFFF;
+      background-color: var(--rh-red);
+      border-radius: 3px;
+      text-transform: uppercase;
+    }
+
+    .topbar-meta {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 12px;
+      color: var(--rh-text-muted);
+    }
+
+    .sync-timestamp {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--rh-text-secondary);
+      background: var(--rh-surface);
+      border: 1px solid var(--rh-border);
+      padding: 5px 10px;
+      border-radius: 4px;
+    }
+
+    /* Main Layout */
+    .container {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+    }
+
+    /* Alerts & Flash Messages */
+    .alert {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 13px 16px;
+      border-radius: var(--radius);
+      background-color: var(--rh-surface);
+      border: 1px solid var(--rh-border);
+      border-left-width: 3px;
+      font-size: 13.5px;
+    }
+
+    .alert-success {
+      border-left-color: var(--rh-green-bright);
+      background-color: rgba(62, 134, 53, 0.10);
+    }
+
+    .alert-error {
+      border-left-color: var(--rh-red);
+      background-color: rgba(238, 0, 0, 0.10);
+    }
+
+    .alert-title {
+      font-weight: 600;
+      margin-bottom: 2px;
+      color: var(--rh-text);
+    }
+
+    .alert-body {
+      color: var(--rh-text-secondary);
+      word-break: break-word;
+    }
+
+    /* Section Header */
+    .section-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.09em;
+      color: var(--rh-text-muted);
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .section-label::before {
+      content: "";
+      display: inline-block;
+      width: 14px;
+      height: 2px;
+      background-color: var(--rh-red);
+    }
+
+    /* Telemetry Grid */
+    .telemetry-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .card {
+      background-color: var(--rh-surface);
+      border: 1px solid var(--rh-border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+
+    .kpi-card {
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+      transition: border-color 0.18s ease;
+    }
+
+    .kpi-card:hover {
+      border-color: var(--rh-border-strong);
+    }
+
+    .kpi-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .kpi-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--rh-text-secondary);
+      letter-spacing: 0.01em;
+    }
+
+    .kpi-icon {
+      color: var(--rh-text-muted);
+      flex-shrink: 0;
+    }
+
+    .kpi-value {
+      font-size: 18px;
+      font-weight: 600;
+      color: var(--rh-text);
+      word-break: break-all;
+      line-height: 1.3;
+    }
+
+    .kpi-value-mono {
+      font-family: var(--font-mono);
+      font-size: 14.5px;
+      font-weight: 600;
+    }
+
+    .kpi-value-number {
+      font-family: var(--font-mono);
+      font-size: 28px;
+      font-weight: 700;
+      line-height: 1.1;
+      color: var(--rh-text);
+    }
+
+    .kpi-sub {
+      font-size: 12px;
+      color: var(--rh-text-muted);
+      font-family: var(--font-mono);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* Status Pill */
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 12px;
+      border-radius: 4px;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      width: fit-content;
+    }
+
+    .status-connected {
+      color: #8BC34A;
+      background-color: var(--rh-green-soft);
+      border: 1px solid rgba(91, 163, 82, 0.35);
+    }
+
+    .status-error {
+      color: #FF6B6B;
+      background-color: var(--rh-red-soft);
+      border: 1px solid rgba(238, 0, 0, 0.45);
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    .status-connected .status-dot {
+      background-color: #5BA352;
+      box-shadow: 0 0 8px rgba(91, 163, 82, 0.85);
+    }
+
+    .status-error .status-dot {
+      background-color: var(--rh-red);
+      box-shadow: 0 0 8px rgba(238, 0, 0, 0.9);
+    }
+
+    /* Workspace Two-Column Grid */
+    .workspace-grid {
+      display: grid;
+      grid-template-columns: 380px minmax(0, 1fr);
+      gap: 20px;
+      align-items: start;
+    }
+
+    .panel-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--rh-border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .panel-title-group {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .panel-title {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--rh-text);
+    }
+
+    .panel-subtitle {
+      font-size: 12px;
+      color: var(--rh-text-muted);
+    }
+
+    .panel-body {
+      padding: 20px;
+    }
+
+    /* Form Controls */
+    .form-group {
+      margin-bottom: 16px;
+    }
+
+    .form-label {
+      display: block;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--rh-text-secondary);
+      margin-bottom: 6px;
+    }
+
+    .required-mark {
+      color: var(--rh-red);
+      margin-left: 2px;
+    }
+
+    .form-input,
+    .form-textarea {
+      width: 100%;
+      background-color: #141414;
+      border: 1px solid var(--rh-border-strong);
+      border-radius: 4px;
+      color: var(--rh-text);
+      font-family: var(--font-sans);
+      font-size: 13.5px;
+      padding: 10px 12px;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .form-textarea {
+      resize: vertical;
+      min-height: 108px;
+      line-height: 1.5;
+    }
+
+    .form-input::placeholder,
+    .form-textarea::placeholder {
+      color: #6A6E73;
+    }
+
+    .form-input:focus,
+    .form-textarea:focus {
+      outline: none;
+      border-color: var(--rh-red);
+      box-shadow: 0 0 0 2px rgba(238, 0, 0, 0.22);
+    }
+
+    .pod-origin-note {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      background-color: #171717;
+      border: 1px solid var(--rh-border);
+      border-radius: 4px;
+      margin-bottom: 18px;
+      font-size: 12px;
+      color: var(--rh-text-muted);
+    }
+
+    .pod-origin-note code {
+      font-family: var(--font-mono);
+      color: var(--rh-blue-text);
+      font-size: 12px;
+      word-break: break-all;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      font-family: var(--font-sans);
+      font-size: 13.5px;
+      font-weight: 600;
+      padding: 10px 16px;
+      border-radius: 4px;
+      border: 1px solid transparent;
+      cursor: pointer;
+      text-decoration: none;
+      transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.08s ease;
+    }
+
+    .btn:active {
+      transform: translateY(1px);
+    }
+
+    .btn-primary {
+      width: 100%;
+      background-color: var(--rh-red);
+      color: #FFFFFF;
+      border-color: var(--rh-red);
+    }
+
+    .btn-primary:hover {
+      background-color: var(--rh-red-hover);
+      border-color: var(--rh-red-hover);
+    }
+
+    .btn-primary:active {
+      background-color: var(--rh-red-active);
+    }
+
+    .btn-secondary {
+      background-color: var(--rh-surface-elevated);
+      color: var(--rh-text);
+      border-color: var(--rh-border-strong);
+      padding: 8px 14px;
+      font-size: 13px;
+    }
+
+    .btn-secondary:hover {
+      background-color: #2C2C2C;
+      border-color: #52565A;
+    }
+
+    .btn-secondary.is-loading svg {
+      animation: spin 0.75s linear infinite;
+    }
+
+    @keyframes spin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    /* Table */
+    .table-wrapper {
+      width: 100%;
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+    }
+
+    thead th {
+      background-color: #181818;
+      color: var(--rh-text-muted);
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--rh-border);
+      white-space: nowrap;
+    }
+
+    tbody td {
+      padding: 13px 16px;
+      border-bottom: 1px solid var(--rh-border);
+      color: var(--rh-text);
+      vertical-align: top;
+      font-size: 13.5px;
+    }
+
+    tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    tbody tr:hover {
+      background-color: rgba(255, 255, 255, 0.025);
+    }
+
+    .col-id {
+      font-family: var(--font-mono);
+      color: var(--rh-text-muted);
+      font-size: 12.5px;
+      white-space: nowrap;
+      width: 64px;
+    }
+
+    .col-cliente {
+      font-weight: 600;
+      color: var(--rh-text);
+      min-width: 170px;
+    }
+
+    .col-desc {
+      color: var(--rh-text-secondary);
+      min-width: 220px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .pod-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 9px;
+      border-radius: 4px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--rh-blue-text);
+      background-color: var(--rh-blue-soft);
+      border: 1px solid rgba(43, 154, 243, 0.25);
+      white-space: nowrap;
+    }
+
+    .col-fecha {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--rh-text-muted);
+      white-space: nowrap;
+    }
+
+    .empty-state {
+      padding: 48px 24px;
+      text-align: center;
+      color: var(--rh-text-muted);
+    }
+
+    .empty-state-icon {
+      margin: 0 auto 12px;
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: #171717;
+      border: 1px solid var(--rh-border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--rh-text-muted);
+    }
+
+    .empty-state-title {
+      font-size: 14.5px;
+      font-weight: 600;
+      color: var(--rh-text-secondary);
+      margin-bottom: 4px;
+    }
+
+    .empty-state-desc {
+      font-size: 13px;
+      max-width: 420px;
+      margin: 0 auto;
+    }
+
+    /* Footer */
+    .footer {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 6px 24px 28px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-size: 12px;
+      color: var(--rh-text-muted);
+    }
+
+    .footer-dot {
+      color: var(--rh-red);
+      margin: 0 6px;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Responsive */
+    @media (max-width: 1080px) {
+      .telemetry-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .workspace-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 600px) {
+      .container,
+      .topbar-inner,
+      .footer {
+        padding-left: 16px;
+        padding-right: 16px;
+      }
+      .telemetry-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Cabecera Corporativa Red Hat OpenShift -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+            <path d="M12 2L20.66 7V17L12 22L3.34 17V7L12 2Z" stroke="#EE0000" stroke-width="2" />
+            <path d="M12 7L16.33 9.5V14.5L12 17L7.67 14.5V9.5L12 7Z" fill="#EE0000" />
+          </svg>
+        </div>
+        <div class="brand-titles">
+          <span class="brand-eyebrow">Red Hat OpenShift Container Platform</span>
+          <div class="brand-name">
+            <span>Demo de Persistencia PostgreSQL</span>
+            <span class="badge-version">STATEFUL v1.0</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="topbar-meta">
+        <span>Última lectura:</span>
+        <span id="checked-at" class="sync-timestamp">{{ checked_at }}</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Mensajes Flash de Operaciones -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          <div class="alert {{ 'alert-success' if category == 'success' else 'alert-error' }}" role="alert">
+            <div>
+              <div class="alert-title">
+                {{ 'Operación completada' if category == 'success' else 'Atención' }}
+              </div>
+              <div class="alert-body">{{ message }}</div>
+            </div>
+          </div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    <!-- Alerta de Error de Conexión a PostgreSQL -->
+    <div id="db-error-banner" class="alert alert-error {% if db_status == 'CONNECTED' %}hidden{% endif %}" role="alert">
+      <div>
+        <div class="alert-title">Sin conexión con el servicio PostgreSQL</div>
+        <div id="db-error-text" class="alert-body">
+          {{ db_error or 'No se pudo establecer comunicación con la base de datos. Verifique que el Pod de PostgreSQL esté en estado Running y pulse "Refrescar Datos".' }}
+        </div>
+      </div>
+    </div>
+
+    <!-- Panel de Telemetría en Vivo -->
+    <section aria-label="Telemetría en vivo">
+      <div class="section-label">Telemetría en Vivo del Clúster</div>
+      <div class="telemetry-grid">
+        <!-- Estado PostgreSQL -->
+        <article class="card kpi-card">
+          <div class="kpi-header">
+            <span class="kpi-label">Estado PostgreSQL</span>
+            <svg class="kpi-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <ellipse cx="12" cy="5" rx="9" ry="3"></ellipse>
+              <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path>
+              <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path>
+            </svg>
+          </div>
+          <div>
+            <span id="db-status-pill" class="status-pill {{ 'status-connected' if db_status == 'CONNECTED' else 'status-error' }}">
+              <span class="status-dot"></span>
+              <span id="db-status-text">{{ db_status }}</span>
+            </span>
+          </div>
+          <div id="db-status-sub" class="kpi-sub">
+            {{ 'Pool activo · Escritura/Lectura OK' if db_status == 'CONNECTED' else 'Reintentar tras reinicio del Pod DB' }}
+          </div>
+        </article>
+
+        <!-- Pod Web Actual -->
+        <article class="card kpi-card">
+          <div class="kpi-header">
+            <span class="kpi-label">Pod Web Actual (HOSTNAME)</span>
+            <svg class="kpi-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
+              <line x1="8" y1="21" x2="16" y2="21"></line>
+              <line x1="12" y1="17" x2="12" y2="21"></line>
+            </svg>
+          </div>
+          <div id="pod-name-value" class="kpi-value kpi-value-mono">{{ pod_name }}</div>
+          <div class="kpi-sub">Replica atendiendo la petición HTTP</div>
+        </article>
+
+        <!-- Host de Base de Datos -->
+        <article class="card kpi-card">
+          <div class="kpi-header">
+            <span class="kpi-label">Host de Base de Datos</span>
+            <svg class="kpi-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="2" y="2" width="20" height="8" rx="2" ry="2"></rect>
+              <rect x="2" y="14" width="20" height="8" rx="2" ry="2"></rect>
+              <line x1="6" y1="6" x2="6.01" y2="6"></line>
+              <line x1="6" y1="18" x2="6.01" y2="18"></line>
+            </svg>
+          </div>
+          <div id="db-host-value" class="kpi-value kpi-value-mono">{{ db_host_display }}</div>
+          <div class="kpi-sub">DB: {{ db_name }}</div>
+        </article>
+
+        <!-- Total Registros en PVC -->
+        <article class="card kpi-card">
+          <div class="kpi-header">
+            <span class="kpi-label">Registros Persistidos (PVC)</span>
+            <svg class="kpi-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+              <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
+              <line x1="12" y1="22.08" x2="12" y2="12"></line>
+            </svg>
+          </div>
+          <div id="total-registros-value" class="kpi-value-number">{{ total_registros }}</div>
+          <div class="kpi-sub">Tabla: registros_persistencia</div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Formulario + Tabla de Registros -->
+    <section class="workspace-grid" aria-label="Gestión de registros de persistencia">
+      <!-- Formulario de Escritura -->
+      <div class="card">
+        <div class="panel-header">
+          <div class="panel-title-group">
+            <h2 class="panel-title">Nuevo Registro de Prueba</h2>
+            <p class="panel-subtitle">Inserta una fila en PostgreSQL respaldado por PVC</p>
+          </div>
+        </div>
+        <div class="panel-body">
+          <form method="POST" action="{{ url_for('crear_registro') }}">
+            <div class="form-group">
+              <label class="form-label" for="cliente">
+                Nombre de Cliente / Escenario<span class="required-mark">*</span>
+              </label>
+              <input
+                type="text"
+                id="cliente"
+                name="cliente"
+                class="form-input"
+                maxlength="100"
+                required
+                placeholder="Ej. Reinicio Pod DB · Cliente Demo"
+                autocomplete="off"
+              />
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="descripcion">
+                Nota Técnica
+              </label>
+              <textarea
+                id="descripcion"
+                name="descripcion"
+                class="form-textarea"
+                placeholder="Ej. Escritura previa al borrado del pod postgresql-stateful para validar persistencia en volumen."
+              ></textarea>
+            </div>
+
+            <div class="pod-origin-note">
+              <span>Pod origen registrado:</span>
+              <code id="form-pod-name">{{ pod_name }}</code>
+            </div>
+
+            <button type="submit" class="btn btn-primary">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+                <polyline points="17 21 17 13 7 13 7 21"></polyline>
+                <polyline points="7 3 7 8 15 8"></polyline>
+              </svg>
+              <span>Guardar Registro</span>
+            </button>
+          </form>
+        </div>
+      </div>
+
+      <!-- Tabla de Registros Almacenados -->
+      <div class="card">
+        <div class="panel-header">
+          <div class="panel-title-group">
+            <h2 class="panel-title">Registros Almacenados</h2>
+            <p class="panel-subtitle">Ordenados del más reciente al más antiguo</p>
+          </div>
+
+          <button type="button" id="refresh-btn" class="btn btn-secondary">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="23 4 23 10 17 10"></polyline>
+              <polyline points="1 20 1 14 7 14"></polyline>
+              <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+            </svg>
+            <span>Refrescar Datos</span>
+          </button>
+        </div>
+
+        <div id="records-container">
+          {% if registros %}
+            <div class="table-wrapper">
+              <table>
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Cliente / Escenario</th>
+                    <th>Nota Técnica</th>
+                    <th>Pod de Origen</th>
+                    <th>Fecha</th>
+                  </tr>
+                </thead>
+                <tbody id="records-tbody">
+                  {% for r in registros %}
+                    <tr>
+                      <td class="col-id">#{{ r.id }}</td>
+                      <td class="col-cliente">{{ r.cliente }}</td>
+                      <td class="col-desc">{{ r.descripcion if r.descripcion else '—' }}</td>
+                      <td>
+                        <span class="pod-badge">{{ r.pod_origen }}</span>
+                      </td>
+                      <td class="col-fecha">{{ r.fecha }}</td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          {% else %}
+            <div class="empty-state">
+              <div class="empty-state-icon" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <ellipse cx="12" cy="5" rx="9" ry="3"></ellipse>
+                  <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path>
+                  <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path>
+                </svg>
+              </div>
+              <div class="empty-state-title">
+                {% if db_status == 'CONNECTED' %}
+                  Sin registros persistidos aún
+                {% else %}
+                  Base de datos no disponible temporalmente
+                {% endif %}
+              </div>
+              <p class="empty-state-desc">
+                {% if db_status == 'CONNECTED' %}
+                  Utiliza el formulario "Nuevo Registro de Prueba" para escribir el primer registro en el volumen persistente de PostgreSQL.
+                {% else %}
+                  Si el Pod de PostgreSQL se está reiniciando, espera unos segundos y pulsa "Refrescar Datos" para verificar la recuperación y persistencia del PVC.
+                {% endif %}
+              </p>
+            </div>
+          {% endif %}
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div>
+      Red Hat OpenShift S2I · Python Flask + Gunicorn + PostgreSQL
+    </div>
+    <div>
+      <span>Stateful Persistence Verification</span>
+      <span class="footer-dot">●</span>
+      <span>STATEFUL v1.0</span>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      const refreshBtn = document.getElementById("refresh-btn");
+      const statusPill = document.getElementById("db-status-pill");
+      const statusText = document.getElementById("db-status-text");
+      const statusSub = document.getElementById("db-status-sub");
+      const podNameEl = document.getElementById("pod-name-value");
+      const formPodNameEl = document.getElementById("form-pod-name");
+      const dbHostEl = document.getElementById("db-host-value");
+      const totalEl = document.getElementById("total-registros-value");
+      const checkedAtEl = document.getElementById("checked-at");
+      const errorBanner = document.getElementById("db-error-banner");
+      const errorText = document.getElementById("db-error-text");
+      const recordsContainer = document.getElementById("records-container");
+
+      function escapeHtml(value) {
+        return String(value ?? "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      function renderRecords(data) {
+        if (data.registros && data.registros.length > 0) {
+          const rowsHtml = data.registros
+            .map(function (r) {
+              const desc = r.descripcion ? escapeHtml(r.descripcion) : "—";
+              return (
+                "<tr>" +
+                  '<td class="col-id">#' + escapeHtml(r.id) + "</td>" +
+                  '<td class="col-cliente">' + escapeHtml(r.cliente) + "</td>" +
+                  '<td class="col-desc">' + desc + "</td>" +
+                  '<td><span class="pod-badge">' + escapeHtml(r.pod_origen) + "</span></td>" +
+                  '<td class="col-fecha">' + escapeHtml(r.fecha) + "</td>" +
+                "</tr>"
+              );
+            })
+            .join("");
+
+          recordsContainer.innerHTML =
+            '<div class="table-wrapper">' +
+              "<table>" +
+                "<thead>" +
+                  "<tr>" +
+                    "<th>ID</th>" +
+                    "<th>Cliente / Escenario</th>" +
+                    "<th>Nota Técnica</th>" +
+                    "<th>Pod de Origen</th>" +
+                    "<th>Fecha</th>" +
+                  "</tr>" +
+                "</thead>" +
+                "<tbody>" + rowsHtml + "</tbody>" +
+              "</table>" +
+            "</div>";
+        } else {
+          const isConnected = data.db_status === "CONNECTED";
+          const title = isConnected
+            ? "Sin registros persistidos aún"
+            : "Base de datos no disponible temporalmente";
+          const desc = isConnected
+            ? 'Utiliza el formulario "Nuevo Registro de Prueba" para escribir el primer registro en el volumen persistente de PostgreSQL.'
+            : 'Si el Pod de PostgreSQL se está reiniciando, espera unos segundos y pulsa "Refrescar Datos" para verificar la recuperación y persistencia del PVC.';
+
+          recordsContainer.innerHTML =
+            '<div class="empty-state">' +
+              '<div class="empty-state-icon" aria-hidden="true">' +
+                '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">' +
+                  '<ellipse cx="12" cy="5" rx="9" ry="3"></ellipse>' +
+                  '<path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path>' +
+                  '<path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path>' +
+                "</svg>" +
+              "</div>" +
+              '<div class="empty-state-title">' + title + "</div>" +
+              '<p class="empty-state-desc">' + desc + "</p>" +
+            "</div>";
+        }
+      }
+
+      async function refreshData() {
+        refreshBtn.classList.add("is-loading");
+        refreshBtn.disabled = true;
+
+        try {
+          const response = await fetch("/api/datos", {
+            headers: { "Accept": "application/json" },
+            cache: "no-store"
+          });
+          const data = await response.json();
+
+          const isConnected = data.db_status === "CONNECTED";
+          statusPill.className = "status-pill " + (isConnected ? "status-connected" : "status-error");
+          statusText.textContent = data.db_status;
+          statusSub.textContent = isConnected
+            ? "Pool activo · Escritura/Lectura OK"
+            : "Reintentar tras reinicio del Pod DB";
+
+          podNameEl.textContent = data.pod_name;
+          formPodNameEl.textContent = data.pod_name;
+          dbHostEl.textContent = data.db_host_display;
+          totalEl.textContent = data.total_registros;
+          checkedAtEl.textContent = data.checked_at;
+
+          if (isConnected) {
+            errorBanner.classList.add("hidden");
+          } else {
+            errorText.textContent =
+              data.db_error ||
+              'No se pudo establecer comunicación con la base de datos. Pulsa "Refrescar Datos" nuevamente.';
+            errorBanner.classList.remove("hidden");
+          }
+
+          renderRecords(data);
+        } catch (err) {
+          window.location.reload();
+        } finally {
+          refreshBtn.classList.remove("is-loading");
+          refreshBtn.disabled = false;
+        }
+      }
+
+      if (refreshBtn) {
+        refreshBtn.addEventListener("click", refreshData);
+      }
+    })();
+  </script>
+</body>
+</html>
